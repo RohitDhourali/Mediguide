@@ -1,12 +1,12 @@
-# 💊 MediGuide
+#  MediGuide
 
 **An AI-powered Retrieval-Augmented Generation (RAG) system for intelligent drug information retrieval using the Nepalese National Formulary.**
 
-## 📖 About
+##  About
 
 MediGuide is a domain-specific medical RAG system that enables users to retrieve accurate drug information through natural language queries. It leverages semantic search and large language models to provide citation-based answers from the Nepalese National Formulary.
 
-## ✨ Features
+##  Features
 
 * Semantic search over medical documents
 * Drug dosage and indication retrieval
@@ -15,7 +15,7 @@ MediGuide is a domain-specific medical RAG system that enables users to retrieve
 * Pregnancy and lactation safety information
 * Citation-based responses
 
-## 🛠️ Tech Stack
+##  Tech Stack
 
 * Python
 * PyMuPDF
@@ -23,7 +23,7 @@ MediGuide is a domain-specific medical RAG system that enables users to retrieve
 * Qdrant
 * Large Language Model (LLM)
 
-## 🎯 Future Work
+##  Future Work
 
 * Hybrid retrieval
 * Medical knowledge graph
@@ -31,6 +31,6 @@ MediGuide is a domain-specific medical RAG system that enables users to retrieve
 * API integration
 * Multilingual support
 
-## ⚠️ Disclaimer
+##  Disclaimer
 
 This project is for educational and research purposes only and should not replace professional medical advice.
