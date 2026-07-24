@@ -16,7 +16,7 @@ def main():
         host="localhost",
         port=6333
     )
-
+   
     # Create collection if it doesn't exist
     if not client.collection_exists(COLLECTION_NAME):
 
