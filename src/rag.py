@@ -24,6 +24,9 @@ def main():
         print("\nAnswer:\n")
         print(answer)
         print("\n" + "-" * 60 + "\n")
+        print("\nRetrieved Context:\n")
+        print(context)
+        print("-" * 80)
 
 
 if __name__ == "__main__":

@@ -25,3 +25,4 @@ class DrugEmbedder:
             text,
             normalize_embeddings=True
         ).tolist()
+  
