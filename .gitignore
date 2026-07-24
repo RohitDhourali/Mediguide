@@ -1,2 +1,5 @@
 src/__pycache__
 config.py
+output/drug_records.json
+output/drug_embeddings.json
+output/extracted.txt
