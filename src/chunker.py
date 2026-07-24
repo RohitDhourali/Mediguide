@@ -3,8 +3,13 @@ Parse the NNF 2018 formulary (extracted via pdftotext -layout) into
 structured per-drug JSON records suitable for RAG indexing.
 
 Strategy:
-1. Split the raw text into pages (form-feed \f) and strip repeating
-   headers/footers (page numbers, "NNF 2018", running chapter titles).
+1. Normalize line endings, then strip repeating headers/footers
+   ("NNF 2018" + the page number that follows it) GLOBALLY, wherever
+   they occur in the text -- not just at \f page boundaries. The
+   extracted text has no \f form-feed characters, so footers land in
+   the middle of paragraphs/entries rather than at clean page edges,
+   and if left in place "NNF 2018" itself gets misdetected as a drug
+   name (it's all-caps + digits, matching the drug-name pattern).
 2. Split into chapters using the "Section II - Chapter N" markers, and
    capture the chapter title (the non-blank line(s) right after).
 3. Within each chapter, find drug-entry boundaries: a standalone
@@ -28,42 +33,44 @@ SRC = Path("output/extracted.txt")
 OUT = Path("output/drug_records.json")
 
 raw = SRC.read_text(encoding="utf-8", errors="ignore")
-pages = raw.split("\f")
 
 # ---------------------------------------------------------------------
-# Step 1: strip page headers/footers
-# Footers/headers are short lines that are just a page number, or
-# "NNF 2018", or a running chapter title. We drop the first/last
-# non-empty line of each page if it matches those patterns.
+# Step 0: normalize line endings so every regex below can assume "\n"
 # ---------------------------------------------------------------------
-HEADER_FOOTER_RE = re.compile(
-    r"^\s*(\d{1,4}|NNF\s*2018|\d{1,4}\s{2,}NNF\s*2018|[A-Za-z][A-Za-z &,'’]*\s{3,}\d{1,4})\s*$"
+text = raw.replace("\r\n", "\n").replace("\r", "\n")
+
+# ---------------------------------------------------------------------
+# Step 1: strip page headers/footers GLOBALLY
+#
+# The source has no \f page breaks, so a footer like:
+#
+#     ...Injection: 20 mg/ml
+#     NNF 2018
+#
+#
+#     51
+#     Indication: Symptomatic GI...
+#
+# lands in the middle of a drug entry. Splitting on \f (as before)
+# never catches this since there's nothing to split on, and if the
+# "NNF 2018" line is left in place it gets misdetected as a drug name
+# by DRUG_NAME_RE (it's all-caps + digits), which silently truncates
+# whatever real entry it interrupted (this was cutting HYOSCINE BUTYL
+# BROMIDE's "Indication:" field off into a bogus "NNF 2018" entry).
+#
+# Fix: remove the "NNF 2018" line, any blank lines after it, and the
+# standalone page-number line that follows (if present -- it's absent
+# at the end of some chapter table-of-contents pages).
+# ---------------------------------------------------------------------
+FOOTER_RE = re.compile(
+    r"\n[ \t]*NNF\s*2018[ \t]*\n+(?:[ \t]*\d{1,4}[ \t]*\n)?"
 )
+text = FOOTER_RE.sub("\n", text)
 
-cleaned_pages = []
-for page in pages:
-    lines = page.split("\n")
-    # strip leading header/footer-like lines
-    while lines and (HEADER_FOOTER_RE.match(lines[0]) or lines[0].strip() == ""):
-        if lines[0].strip() == "":
-            lines.pop(0)
-            continue
-        if HEADER_FOOTER_RE.match(lines[0]):
-            lines.pop(0)
-            continue
-        break
-    # strip trailing header/footer-like lines
-    while lines and (HEADER_FOOTER_RE.match(lines[-1]) or lines[-1].strip() == ""):
-        if lines[-1].strip() == "":
-            lines.pop()
-            continue
-        if HEADER_FOOTER_RE.match(lines[-1]):
-            lines.pop()
-            continue
-        break
-    cleaned_pages.append("\n".join(lines))
-
-text = "\n".join(cleaned_pages)
+# Some pdftotext -layout runs join the footer's page number onto the
+# same line as "NNF 2018" (e.g. "NNF 2018   51"); catch that variant too.
+FOOTER_INLINE_RE = re.compile(r"\n[ \t]*NNF\s*2018[ \t]+\d{1,4}[ \t]*\n")
+text = FOOTER_INLINE_RE.sub("\n", text)
 
 # ---------------------------------------------------------------------
 # Step 2: split into chapters
@@ -81,11 +88,9 @@ for i, m in enumerate(matches):
     # otherwise the following line is the first subsection heading, not part of the title.
     if title_line1.strip().endswith("&"):
         title = f"{title_line1.strip()} {title_line2.strip()}"
-        start = m.end()
     else:
         title = title_line1.strip()
         # don't consume title_line2 (it's the first subsection heading / content)
-        start = m.end() - len(title_line2) - 1  # -1 for the '\n' before title_line2
     start = m.end()
     end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
     body = text[start:end]
@@ -133,6 +138,11 @@ def canonical_key(label_text):
 # Drug name candidate: standalone all-caps line (allow spaces, digits, parens, commas, hyphens)
 DRUG_NAME_RE = re.compile(r"^([A-Z][A-Z0-9 ,()\-/]{2,60})\s*$", re.MULTILINE)
 
+# Known non-drug all-caps lines that would otherwise slip past DRUG_NAME_RE
+# (e.g. leftover running headers/footers other than "NNF 2018"). Add to this
+# set if you spot other false positives in drug_records.json.
+NAME_BLOCKLIST = {"NNF 2018", "NNF"}
+
 records = []
 rec_id = 0
 
@@ -143,6 +153,9 @@ for chap in chapters:
     # Keep only those followed (within next 400 chars) by a recognized field label
     entry_starts = []
     for c in candidates:
+        name_candidate = c.group(1).strip()
+        if name_candidate in NAME_BLOCKLIST:
+            continue
         window = body[c.end(): c.end() + 400]
         if FIELD_LINE_RE.search(window):
             entry_starts.append(c)
@@ -175,11 +188,11 @@ for chap in chapters:
             "drug_name": name,
             "section": chap["section"],
             "chapter_num": chap["chapter_num"],
-            
             "fields": fields,
             "raw_text": re.sub(r"\s{2,}", " ", entry_text.replace("\n", " ")).strip(),
         })
 
 print(f"Extracted {len(records)} drug records")
+OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(json.dumps(records, indent=2, ensure_ascii=False), encoding="utf-8")
 print(f"Wrote {OUT}")
