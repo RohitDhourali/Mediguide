@@ -171,10 +171,11 @@ for chap in chapters:
         rec_id += 1
         records.append({
             "id": f"drug_{rec_id:04d}",
+            "chapter_title": chap["chapter_title"],
             "drug_name": name,
             "section": chap["section"],
             "chapter_num": chap["chapter_num"],
-            "chapter_title": chap["chapter_title"],
+            
             "fields": fields,
             "raw_text": re.sub(r"\s{2,}", " ", entry_text.replace("\n", " ")).strip(),
         })
