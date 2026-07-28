@@ -1,5 +1,5 @@
 from openai import OpenAI
-from config import OPENROUTER_API_KEY
+from src.config import OPENROUTER_API_KEY
 
 client = OpenAI(
     base_url="https://openrouter.ai/api/v1",

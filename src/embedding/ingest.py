@@ -1,6 +1,6 @@
 import json
 
-from embedder import DrugEmbedder
+from src.embedding.embedder import DrugEmbedder
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, VectorParams, PointStruct
 

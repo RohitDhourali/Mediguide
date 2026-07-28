@@ -1,5 +1,5 @@
 from qdrant_client import QdrantClient
-from embedding.embedder import DrugEmbedder
+from src.embedding.embedder import DrugEmbedder
 
 
 client = QdrantClient(
