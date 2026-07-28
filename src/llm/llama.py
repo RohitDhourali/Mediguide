@@ -29,14 +29,15 @@ Question:
 {question}"""
 
     response = client.chat.completions.create(
-        model="openrouter/auto",
+        model="google/gemini-2.5-flash",
         messages=[
             {
                 "role": "user",
                 "content": prompt
             }
-        ]
+        ],
+         temperature=0,
+         max_tokens=300,
     )
 
     return response.choices[0].message.content
-    
